@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Support Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --charcoal: #2C2C2C;
+    --cream: #F9F7F4;
+    --sage: #8BA888;
+    --sand: #D4B896;
+    --teal: #1B7F8C;
+    --line: #E5E1DA;
+    --muted: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--cream); color: var(--charcoal); font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  header {
+    padding: 28px 40px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-weight: 600;
+    font-size: 28px;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  header h1 em { color: var(--teal); font-style: italic; font-weight: 500; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .new-btn {
+    background: var(--charcoal);
+    color: var(--cream);
+    border: none;
+    padding: 11px 20px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.15s;
+  }
+  .new-btn:hover { background: var(--teal); }
+
+  main { padding: 28px 40px 60px; }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(240px, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+  .col {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 14px 12px 16px;
+    min-height: 200px;
+  }
+  .col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding: 0 4px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .col-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-weight: 600;
+    color: var(--charcoal);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .col-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sand); display: inline-block; }
+  .col[data-stage="submitted"] .col-dot { background: var(--muted); }
+  .col[data-stage="estimate-provided"] .col-dot { background: var(--sand); }
+  .col[data-stage="estimate-approved"] .col-dot { background: var(--teal); }
+  .col[data-stage="in-progress"] .col-dot { background: var(--sage); }
+  .col[data-stage="done"] .col-dot { background: var(--charcoal); }
+  .col-count { font-size: 11px; color: var(--muted); }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; min-height: 40px; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 14px;
+    cursor: default;
+    transition: box-shadow 0.15s, transform 0.15s;
+  }
+  .card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+  .card-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin: 0 0 6px;
+    line-height: 1.35;
+  }
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .timeline-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    color: var(--charcoal);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .toggle {
+    background: none;
+    border: none;
+    color: var(--teal);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 0;
+    cursor: pointer;
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .toggle:hover { text-decoration: underline; }
+  .toggle .chev { transition: transform 0.15s; display: inline-block; }
+  .toggle.open .chev { transform: rotate(90deg); }
+
+  .panel { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .panel.open { display: block; }
+  .desc { font-size: 13px; line-height: 1.55; color: #444; white-space: pre-wrap; margin: 0 0 10px; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .shots img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 3px; cursor: zoom-in; border: 1px solid var(--line); }
+
+  .card-actions { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  select.stage-select {
+    flex: 1;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 3px;
+    color: var(--charcoal);
+    cursor: pointer;
+  }
+  .icon-btn {
+    background: none; border: 1px solid var(--line);
+    width: 28px; height: 28px;
+    border-radius: 3px;
+    cursor: pointer; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px; padding: 0;
+  }
+  .icon-btn:hover { color: var(--charcoal); border-color: var(--charcoal); }
+
+  .empty {
+    text-align: center;
+    padding: 24px 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-style: italic;
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(44,44,44,0.55);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 60px 20px;
+    z-index: 100;
+    overflow-y: auto;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--cream);
+    border-radius: 4px;
+    width: 100%;
+    max-width: 540px;
+    padding: 32px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.18);
+  }
+  .modal h2 {
+    font-family: 'Playfair Display', serif;
+    font-weight: 600;
+    margin: 0 0 4px;
+    font-size: 22px;
+  }
+  .modal-sub { color: var(--muted); font-size: 13px; margin: 0 0 24px; }
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--charcoal);
+  }
+  .field input[type="text"],
+  .field textarea {
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 3px;
+    color: var(--charcoal);
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--teal); }
+  .field textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+  .file-row {
+    display: flex; align-items: center; gap: 12px;
+    border: 1px dashed var(--line);
+    background: #fff;
+    padding: 14px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .file-row:hover { border-color: var(--teal); }
+  .file-row span { color: var(--muted); font-size: 13px; }
+  .file-row input { display: none; }
+  .preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  .preview .thumb { position: relative; }
+  .preview img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 3px; border: 1px solid var(--line); }
+  .preview .x {
+    position: absolute; top: 2px; right: 2px;
+    background: var(--charcoal); color: var(--cream);
+    border: none; width: 20px; height: 20px; border-radius: 50%;
+    cursor: pointer; font-size: 12px; line-height: 1;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+  .btn-secondary {
+    background: transparent; color: var(--charcoal);
+    border: 1px solid var(--line);
+    padding: 10px 18px; font-family: inherit; font-size: 13px;
+    cursor: pointer; border-radius: 2px;
+  }
+  .btn-primary {
+    background: var(--teal); color: var(--cream);
+    border: none; padding: 10px 18px; font-family: inherit; font-size: 13px;
+    cursor: pointer; border-radius: 2px; font-weight: 500;
+  }
+  .btn-primary:hover { background: var(--charcoal); }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0;
+    background: rgba(20,20,20,0.92);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 200;
+    padding: 40px;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 4px; }
+
+  @media (max-width: 1100px) {
+    .board { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 600px) {
+    header { padding: 20px; }
+    main { padding: 20px; }
+    .board { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Support <em>Pipeline</em></h1>
+    <p>Track requests from intake to delivery.</p>
+  </div>
+  <button class="new-btn" id="newBtn">+ New Request</button>
+</header>
+
+<main>
+  <div class="board" id="board"></div>
+</main>
+
+<!-- Modal: new / edit request -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">New Support Request</h2>
+    <p class="modal-sub" id="modalSub">Capture the request, the timeline, and any visual context.</p>
+
+    <div class="field">
+      <label for="f-title">Title</label>
+      <input type="text" id="f-title" placeholder="Short summary of the request" />
+    </div>
+
+    <div class="field">
+      <label for="f-desc">Description</label>
+      <textarea id="f-desc" placeholder="What needs to happen, context, links…"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="f-timeline">Estimated Timeline</label>
+      <input type="text" id="f-timeline" placeholder="e.g. 2 days, 1 week" />
+    </div>
+
+    <div class="field">
+      <label for="f-hours">Estimated Hours Required</label>
+      <input type="text" id="f-hours" placeholder="e.g. 2, 3.5, 8" />
+    </div>
+
+    <div class="field">
+      <label>Screenshots</label>
+      <label class="file-row" for="f-files">
+        <span>Click to attach images (multiple allowed)</span>
+        <input type="file" id="f-files" accept="image/*" multiple />
+      </label>
+      <div class="preview" id="preview"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancelBtn">Cancel</button>
+      <button class="btn-primary" id="saveBtn">Save Request</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt="" /></div>
+
+<script>
+const STAGES = [
+  { id: 'submitted',          label: 'Submitted' },
+  { id: 'estimate-provided',  label: 'Estimate Provided' },
+  { id: 'estimate-approved',  label: 'Estimate Approved' },
+  { id: 'in-progress',        label: 'In Progress' },
+  { id: 'done',               label: 'Done' }
+];
+const STORE_KEY = 'support_pipeline_v2';
+
+let tasks = load();
+let pendingFiles = []; // base64 strings while editing
+let editingId = null;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch { return []; }
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(tasks)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ---------- Render ---------- */
+function render() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  STAGES.forEach(stage => {
+    const col = document.createElement('div');
+    col.className = 'col';
+    col.dataset.stage = stage.id;
+    const items = tasks.filter(t => t.stage === stage.id);
+    col.innerHTML = `
+      <div class="col-head">
+        <div class="col-title"><span class="col-dot"></span>${stage.label}</div>
+        <div class="col-count">${items.length}</div>
+      </div>
+      <div class="cards"></div>
+    `;
+    const cards = col.querySelector('.cards');
+    if (items.length === 0) {
+      cards.innerHTML = `<div class="empty">No requests</div>`;
+    } else {
+      items.forEach(t => cards.appendChild(renderCard(t)));
+    }
+    board.appendChild(col);
+  });
+}
+
+function renderCard(t) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  const hasDetails = (t.description && t.description.trim()) || (t.screenshots && t.screenshots.length);
+  el.innerHTML = `
+    <h3 class="card-title"></h3>
+    <div class="card-meta">
+      ${t.timeline ? `<span class="timeline-pill">⏱ ${escapeHtml(t.timeline)}</span>` : ''}
+      ${t.hours ? `<span class="timeline-pill">~${escapeHtml(t.hours)} ${Number(t.hours) === 1 ? 'hour' : 'hours'}</span>` : ''}
+    </div>
+    ${hasDetails ? `<button class="toggle" data-act="toggle"><span class="chev">›</span> Details${t.screenshots?.length ? ` · ${t.screenshots.length} image${t.screenshots.length>1?'s':''}` : ''}</button>` : ''}
+    <div class="panel">
+      ${t.description ? `<p class="desc"></p>` : ''}
+      ${t.screenshots?.length ? `<div class="shots"></div>` : ''}
+    </div>
+    <div class="card-actions">
+      <select class="stage-select" data-act="stage">
+        ${STAGES.map(s => `<option value="${s.id}" ${s.id===t.stage?'selected':''}>${s.label}</option>`).join('')}
+      </select>
+      <button class="icon-btn" title="Edit" data-act="edit">✎</button>
+      <button class="icon-btn" title="Delete" data-act="del">×</button>
+    </div>
+  `;
+  el.querySelector('.card-title').textContent = t.title;
+  if (t.description) el.querySelector('.desc').textContent = t.description;
+  if (t.screenshots?.length) {
+    const shotsEl = el.querySelector('.shots');
+    t.screenshots.forEach((src, i) => {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = `Screenshot ${i+1}`;
+      img.addEventListener('click', () => openLightbox(src));
+      shotsEl.appendChild(img);
+    });
+  }
+
+  el.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'toggle') {
+      btn.classList.toggle('open');
+      el.querySelector('.panel').classList.toggle('open');
+    } else if (act === 'edit') {
+      openModal(t.id);
+    } else if (act === 'del') {
+      if (confirm('Delete this request?')) {
+        tasks = tasks.filter(x => x.id !== t.id);
+        save(); render();
+      }
+    }
+  });
+  el.querySelector('.stage-select').addEventListener('change', e => {
+    t.stage = e.target.value;
+    save(); render();
+  });
+  return el;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------- Modal ---------- */
+const modalBg = document.getElementById('modalBg');
+const fTitle = document.getElementById('f-title');
+const fDesc = document.getElementById('f-desc');
+const fTimeline = document.getElementById('f-timeline');
+const fHours = document.getElementById('f-hours');
+const fFiles = document.getElementById('f-files');
+const previewEl = document.getElementById('preview');
+
+function openModal(id = null) {
+  editingId = id;
+  pendingFiles = [];
+  if (id) {
+    const t = tasks.find(x => x.id === id);
+    document.getElementById('modalTitle').textContent = 'Edit Request';
+    document.getElementById('modalSub').textContent = 'Update details, timeline, or screenshots.';
+    fTitle.value = t.title || '';
+    fDesc.value = t.description || '';
+    fTimeline.value = t.timeline || '';
+    fHours.value = t.hours || '';
+    pendingFiles = [...(t.screenshots || [])];
+  } else {
+    document.getElementById('modalTitle').textContent = 'New Support Request';
+    document.getElementById('modalSub').textContent = 'Capture the request, the timeline, and any visual context.';
+    fTitle.value = '';
+    fDesc.value = '';
+    fTimeline.value = '';
+    fHours.value = '';
+  }
+  renderPreview();
+  modalBg.classList.add('open');
+  setTimeout(() => fTitle.focus(), 50);
+}
+function closeModal() {
+  modalBg.classList.remove('open');
+  editingId = null;
+  pendingFiles = [];
+  fFiles.value = '';
+}
+function renderPreview() {
+  previewEl.innerHTML = '';
+  pendingFiles.forEach((src, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'thumb';
+    wrap.innerHTML = `<img src="${src}" alt=""><button class="x" title="Remove">×</button>`;
+    wrap.querySelector('.x').addEventListener('click', () => {
+      pendingFiles.splice(i, 1);
+      renderPreview();
+    });
+    previewEl.appendChild(wrap);
+  });
+}
+
+document.getElementById('newBtn').addEventListener('click', () => openModal());
+document.getElementById('cancelBtn').addEventListener('click', closeModal);
+modalBg.addEventListener('click', e => { if (e.target === modalBg) closeModal(); });
+
+fFiles.addEventListener('change', async e => {
+  const files = [...e.target.files];
+  for (const f of files) {
+    const dataUrl = await readAsDataUrl(f);
+    pendingFiles.push(dataUrl);
+  }
+  fFiles.value = '';
+  renderPreview();
+});
+function readAsDataUrl(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const title = fTitle.value.trim();
+  if (!title) { fTitle.focus(); return; }
+  if (editingId) {
+    const t = tasks.find(x => x.id === editingId);
+    t.title = title;
+    t.description = fDesc.value.trim();
+    t.timeline = fTimeline.value.trim();
+    t.hours = fHours.value.trim();
+    t.screenshots = [...pendingFiles];
+  } else {
+    tasks.unshift({
+      id: uid(),
+      title,
+      description: fDesc.value.trim(),
+      timeline: fTimeline.value.trim(),
+      hours: fHours.value.trim(),
+      screenshots: [...pendingFiles],
+      stage: 'submitted',
+      createdAt: Date.now()
+    });
+  }
+  save();
+  render();
+  closeModal();
+});
+
+/* ---------- Lightbox ---------- */
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+function openLightbox(src) { lightboxImg.src = src; lightbox.classList.add('open'); }
+lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+
+/* ---------- Seed (only on first load) ---------- */
+if (tasks.length === 0) {
+  tasks = [
+    { id: uid(), title: 'Fix broken signup form on mobile', description: 'On iPhone Safari, the email field overflows the screen. Started after the last release.', timeline: '1 day', hours: '2', screenshots: [], stage: 'submitted', createdAt: Date.now() },
+    { id: uid(), title: 'Add invoice PDF export', description: 'Client wants a downloadable invoice from the orders page.', timeline: '3 days', hours: '6.5', screenshots: [], stage: 'estimate-provided', createdAt: Date.now() },
+    { id: uid(), title: 'Migrate analytics to GA4', description: '', timeline: '1 week', hours: '12', screenshots: [], stage: 'in-progress', createdAt: Date.now() }
+  ];
+  save();
+}
+
+render();
+</script>
+</body>
+</html>
